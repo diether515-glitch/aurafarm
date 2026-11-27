@@ -9,6 +9,7 @@ Everything runs in the visitor's browser. Nothing is uploaded to a server.
 - Background clip or image with a blur slider
 - Middle 16:9 clip slot inside a tweet-style card
 - Editable title, name, handle, time, post text, stats and profile picture
+- "Remove music" tab: strip all audio from a clip, replace it with your own audio, or apply a rough voice-focus filter, then use the result in the template
 - Download a 1080x1920 PNG still
 - Download a 1080x1920 MP4 video (with the middle clip's audio). Browsers that cannot record MP4 save WebM instead
 

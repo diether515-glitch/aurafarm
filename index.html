@@ -19,6 +19,11 @@ textarea{resize:vertical;min-height:60px}
 .file input{width:100%;font-size:12px}
 button{background:linear-gradient(90deg,#4de8f0,#a78bfa);border:0;color:#0b0d12;font-weight:600;border-radius:8px;padding:10px;cursor:pointer;font-size:14px}
 .row{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}
+.tabs{display:flex;gap:8px;justify-content:center;padding:12px 16px 0}
+.tab{background:#161a23;color:#9aa3b5;border:1px solid #2a3040}
+.tab.on{background:linear-gradient(90deg,#4de8f0,#a78bfa);color:#0b0d12;border:0}
+select{width:100%;background:#161a23;border:1px solid #2a3040;color:#e8eaf0;border-radius:8px;padding:8px;font:inherit;font-size:13px}
+.note{font-size:12px;color:#9aa3b5;line-height:1.4;margin:0}
 .stage-box{width:min(92vw,405px)}
 .stage{container-type:inline-size;position:relative;width:100%;aspect-ratio:9/16;overflow:hidden;background:#1a1c22;border-radius:12px;font-family:Inter,sans-serif}
 .bg{position:absolute;inset:0}
@@ -44,7 +49,8 @@ h2{position:absolute;left:0;right:0;top:18.2%;margin:0;text-align:center;font-we
 </style>
 </head>
 <body>
-<div class="wrap">
+<div class="tabs"><button class="tab on" id="tb1">Template</button><button class="tab" id="tb2">Remove music</button></div>
+<div class="wrap" id="tpl">
  <div class="panel">
   <h3>Aura Template Editor</h3>
   <div class="file"><label>Background clip / image</label><input type="file" id="fbg" accept="video/*,image/*"></div>
@@ -76,6 +82,20 @@ h2{position:absolute;left:0;right:0;top:18.2%;margin:0;text-align:center;font-we
    </div>
    <div class="bar"><div class="prog"><i id="pg"></i></div><div class="bt"><span id="pp">⏸ 0:00 / 0:15</span><span id="o_h2"></span><span>⛶</span></div></div>
   </div>
+ </div>
+</div>
+<div class="wrap" id="aud" style="display:none">
+ <div class="panel" style="width:min(92vw,420px)">
+  <h3>Remove background music</h3>
+  <div class="file"><label>Upload your clip</label><input type="file" id="afile" accept="video/*"></div>
+  <video id="apv" controls playsinline style="display:none;width:100%;max-height:60vh;border-radius:8px;background:#000"></video>
+  <div><label>What to do with the audio</label><select id="amode"><option value="mute">Remove all audio (silent clip)</option><option value="replace">Replace with my own audio file</option><option value="voice">Voice focus (rough filter, music may remain)</option></select></div>
+  <div class="file" id="arow" style="display:none"><label>Your replacement audio (mp3, wav, m4a…)</label><input type="file" id="arep" accept="audio/*"></div>
+  <button id="aproc">Process clip</button>
+  <div id="amsg" style="font-size:12px;color:#9aa3b5"></div>
+  <button id="adl" style="display:none">⬇ Download processed clip</button>
+  <button id="ause" style="display:none">Use as middle clip in template</button>
+  <p class="note">Taking the music out while keeping voices and sound effects needs AI audio separation, which can’t run reliably in a browser page. “Remove all audio” is the clean option: it gives you a silent clip you can put your own music on. Processing runs in real time, so a 1-minute clip takes about 1 minute. Keep this tab open.</p>
  </div>
 </div>
 <script>
@@ -147,10 +167,6 @@ function draw(cv){
  rr(c,sx,sy,iw,sh,3.5*u);c.lineWidth=.4*u;c.strokeStyle='#2c3a4f';c.stroke();
  c.font=3.5*u+'px Inter,sans-serif';c.fillStyle='#8b98a9';
  spread(c,['💬 '+$('c1').value,'🔁 '+$('c2').value,'🤍 '+$('c3').value,'⬆'],cx+p+u,cx+cw-p-u,sy+sh+3*u);
- var rowY=H-3.4*u-4.8*u,pv=$('slot').querySelector('video'),pct=pv&&pv.duration?pv.currentTime/pv.duration:0;
- c.fillStyle='rgba(255,255,255,.27)';c.fillRect(0,rowY-2.4*u-.7*u,W,.7*u);c.fillStyle='#fff';c.fillRect(0,rowY-2.4*u-.7*u,W*pct,.7*u);
- c.font=3.4*u+'px Inter,sans-serif';c.fillStyle='#fff';
- spread(c,[$('pp').textContent,$('h').value,'⛶'],4*u,W-4*u,rowY);
 }
 async function save(name,data){
  if(!dl){msg('Downloads aren’t available in this view.');return}
@@ -192,6 +208,59 @@ async function recordVideo(){
  await save(mp4?'aura-template.mp4':'aura-template.webm',new Blob(chunks,{type:mp4?'video/mp4':'video/webm'}));
  if(!mp4)msg('This browser can’t record MP4 directly, so the file is WebM. Convert it with HandBrake or CloudConvert.');
 }
+function tab(n){$('tpl').style.display=n==1?'':'none';$('aud').style.display=n==2?'':'none';$('tb1').className='tab'+(n==1?' on':'');$('tb2').className='tab'+(n==2?' on':'')}
+$('tb1').onclick=function(){tab(1)};$('tb2').onclick=function(){tab(2)};
+var aOut=null,aStop=null;
+function amsg(m){$('amsg').textContent=m}
+function pickMime(){return ['video/mp4;codecs=avc1.640028,mp4a.40.2','video/mp4;codecs=avc1,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'].filter(function(t){return MediaRecorder.isTypeSupported(t)})[0]}
+$('amode').onchange=function(){$('arow').style.display=this.value==='replace'?'':'none'};
+$('afile').onchange=function(e){var f=e.target.files[0];if(!f)return;var v=$('apv');v.src=URL.createObjectURL(f);v.style.display='block';aOut=null;$('adl').style.display='none';$('ause').style.display='none';amsg('Clip loaded. Choose an option, then click Process clip.')};
+$('aproc').onclick=function(){processAudio().catch(function(e){aStop=null;$('aproc').textContent='Process clip';amsg('Error: '+((e&&e.message)||e))})};
+async function processAudio(){
+ if(aStop){aStop();return}
+ var v=$('apv'),mode=$('amode').value;
+ if(!v.src){amsg('Upload a clip first.');return}
+ if(typeof MediaRecorder==='undefined'){amsg('Recording isn’t supported in this browser. Try Chrome or Edge.');return}
+ var rf=$('arep').files[0];
+ if(mode==='replace'&&!rf){amsg('Choose your replacement audio file first.');return}
+ if(!v.videoWidth){amsg('Wait for the clip to load, then try again.');return}
+ var k=Math.min(1,1280/Math.max(v.videoWidth,v.videoHeight)),cv=document.createElement('canvas');
+ cv.width=Math.round(v.videoWidth*k/2)*2;cv.height=Math.round(v.videoHeight*k/2)*2;
+ var cx=cv.getContext('2d'),stream=cv.captureStream(30);
+ ac=ac||new AudioContext();
+ if(!v._s){v._s=ac.createMediaElementSource(v);v._s.connect(ac.destination)}
+ v._s.disconnect();
+ var dest=ac.createMediaStreamDestination(),extra=[];
+ if(mode==='voice'){
+  var sp=ac.createChannelSplitter(2),g1=ac.createGain(),g2=ac.createGain(),hp=ac.createBiquadFilter(),lp=ac.createBiquadFilter(),mk=ac.createGain();
+  g1.gain.value=.5;g2.gain.value=.5;hp.type='highpass';hp.frequency.value=300;lp.type='lowpass';lp.frequency.value=3400;mk.gain.value=1.6;
+  v._s.connect(sp);sp.connect(g1,0);sp.connect(g2,1);g1.connect(hp);g2.connect(hp);hp.connect(lp);lp.connect(mk);mk.connect(dest);
+ }else if(mode==='replace'){
+  var ae=new Audio(URL.createObjectURL(rf));ac.createMediaElementSource(ae).connect(dest);extra.push(ae);
+ }
+ if(mode!=='mute')dest.stream.getAudioTracks().forEach(function(t){stream.addTrack(t)});
+ await ac.resume();
+ var mt=pickMime(),rec=new MediaRecorder(stream,mt?{mimeType:mt,videoBitsPerSecond:6e6}:{}),chunks=[];
+ rec.ondataavailable=function(e){if(e.data.size)chunks.push(e.data)};
+ var done=new Promise(function(r){rec.onstop=r});
+ v.pause();v.currentTime=0;v.loop=false;
+ var running=true,dur=v.duration;
+ function f(){if(!running)return;cx.drawImage(v,0,0,cv.width,cv.height);amsg('Processing… '+Math.round(v.currentTime)+'s / '+Math.round(dur)+'s (keep this tab open)');requestAnimationFrame(f)}
+ function stop(){if(!running)return;running=false;rec.stop();v.pause();extra.forEach(function(a){a.pause()})}
+ aStop=stop;$('aproc').textContent='⏹ Stop & save';
+ rec.start(250);v.onended=stop;
+ await v.play();extra.forEach(function(a){a.play()});f();
+ await done;
+ v.onended=null;aStop=null;$('aproc').textContent='Process clip';
+ v._s.disconnect();v._s.connect(ac.destination);v.currentTime=0;
+ if(!chunks.length){amsg('Nothing was recorded.');return}
+ var mp4=(rec.mimeType||mt||'').indexOf('mp4')>-1;
+ aOut={blob:new Blob(chunks,{type:mp4?'video/mp4':'video/webm'}),ext:mp4?'mp4':'webm',type:mp4?'video/mp4':'video/webm'};
+ $('adl').style.display='';$('ause').style.display='';
+ amsg('Done. Download it or use it in the template.'+(mp4?'':' (This browser saved WebM, not MP4.)'));
+}
+$('adl').onclick=function(){if(aOut)save('clip-no-music.'+aOut.ext,aOut.blob)};
+$('ause').onclick=function(){if(!aOut)return;var f=new File([aOut.blob],'clip.'+aOut.ext,{type:aOut.type});$('fclip').onchange({target:{files:[f]}});tab(1)};
 </script>
 </body>
 </html>
