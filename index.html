@@ -53,7 +53,8 @@ h2{position:absolute;left:0;right:0;top:18.2%;margin:0;text-align:center;font-we
   <div><label>Background blur</label><input type="range" id="blur" min="0" max="20" value="6" style="width:100%"></div>
   <button id="play">▶ Play / Pause both</button>
   <button id="dlimg">⬇ Download image (PNG)</button>
-  <button id="dlvid">⬇ Download video (WebM)</button>
+  <div><label>Video length in seconds (blank = clip length, max 600)</label><input type="text" id="len" placeholder="auto"></div>
+  <button id="dlvid">⬇ Download video (MP4)</button>
   <div id="dlmsg" style="font-size:12px;color:#9aa3b5"></div>
   <div><label>Title</label><input type="text" id="t" value="TOP 5 ANIME AURA MOMENTS 🔥"></div>
   
@@ -159,33 +160,38 @@ $('dlimg').onclick=function(){
  var cv=document.createElement('canvas');cv.width=1080;cv.height=1920;draw(cv);
  cv.toBlob(function(b){if(b)save('aura-template.png',b);else msg('Couldn’t render the image.')},'image/png');
 };
-$('dlvid').onclick=async function(){
+$('dlvid').onclick=function(){recordVideo().catch(function(e){window.stopRec=null;$('dlvid').textContent='⬇ Download video (MP4)';msg('Error: '+((e&&e.message)||e))})};
+async function recordVideo(){
+ if(window.stopRec){window.stopRec();return}
+ msg('Starting…');
  if(!dl){msg('Downloads aren’t available in this view.');return}
  if(typeof MediaRecorder==='undefined'){msg('Video recording isn’t supported in this browser. Try Chrome or Edge.');return}
- var btn=this,cv=document.createElement('canvas');cv.width=1080;cv.height=1920;
+ var btn=$('dlvid'),cv=document.createElement('canvas');cv.width=1080;cv.height=1920;
  var clipEl=$('slot').querySelector('video'),bgEl=$('bg').querySelector('video');
- var dur=clipEl&&clipEl.duration?Math.min(clipEl.duration,60):15;
+ var L=parseFloat($('len').value),dur=L>0?Math.min(L,600):(clipEl&&clipEl.duration?Math.min(clipEl.duration,60):15);
  var stream=cv.captureStream(30);
  try{if(clipEl){ac=ac||new AudioContext();if(!clipEl._s){clipEl._s=ac.createMediaElementSource(clipEl);clipEl._d=ac.createMediaStreamDestination();clipEl._s.connect(clipEl._d);clipEl._s.connect(ac.destination)}clipEl._d.stream.getAudioTracks().forEach(function(t){stream.addTrack(t)});ac.resume()}}catch(e){}
- var mt=['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'].filter(function(t){return MediaRecorder.isTypeSupported(t)})[0];
+ var mt=['video/mp4;codecs=avc1.640028,mp4a.40.2','video/mp4;codecs=avc1,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'].filter(function(t){return MediaRecorder.isTypeSupported(t)})[0];
  var rec=new MediaRecorder(stream,mt?{mimeType:mt,videoBitsPerSecond:6e6}:{}),chunks=[];
  rec.ondataavailable=function(e){if(e.data.size)chunks.push(e.data)};
  var done=new Promise(function(r){rec.onstop=r});
- btn.disabled=true;
+ btn.textContent='⏹ Stop & save';
  [clipEl,bgEl].forEach(function(v){if(v){v.currentTime=0;v.play()}});
- if(clipEl)clipEl.loop=false;
+ if(clipEl)clipEl.loop=L>0;
  var running=true,t0=performance.now();
  function f(){if(!running)return;draw(cv);msg('Recording… '+Math.round((performance.now()-t0)/1000)+'s / '+Math.round(dur)+'s (keep this tab open)');requestAnimationFrame(f)}
  function stop(){if(!running)return;running=false;rec.stop()}
- rec.start(250);f();
- if(clipEl)clipEl.onended=stop;
+ window.stopRec=stop;rec.start(250);f();
+ if(clipEl&&!(L>0))clipEl.onended=stop;
  setTimeout(stop,dur*1000+400);
  await done;
  if(clipEl)clipEl.loop=true;
- btn.disabled=false;
+ btn.textContent='⬇ Download video (MP4)';window.stopRec=null;
  if(!chunks.length){msg('Nothing was recorded.');return}
- await save('aura-template.webm',new Blob(chunks,{type:'video/webm'}));
-};
+ var mp4=(rec.mimeType||mt||'').indexOf('mp4')>-1;
+ await save(mp4?'aura-template.mp4':'aura-template.webm',new Blob(chunks,{type:mp4?'video/mp4':'video/webm'}));
+ if(!mp4)msg('This browser can’t record MP4 directly, so the file is WebM. Convert it with HandBrake or CloudConvert.');
+}
 </script>
 </body>
 </html>

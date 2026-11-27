@@ -1,7 +1,7 @@
 # Anime Aura Moments Template
 
 A free, browser-based template editor for vertical (9:16) "Top 5 Anime Aura Moments" style videos.
-Upload your own clips for the background and the middle slot, edit the text, and download the result as a PNG or WebM video.
+Upload your own clips for the background and the middle slot, edit the text, and download the result as a PNG or MP4 video.
 
 Everything runs in the visitor's browser. Nothing is uploaded to a server.
 
@@ -10,7 +10,7 @@ Everything runs in the visitor's browser. Nothing is uploaded to a server.
 - Middle 16:9 clip slot inside a tweet-style card
 - Editable title, name, handle, time, post text, stats and profile picture
 - Download a 1080x1920 PNG still
-- Download a 1080x1920 WebM video (with the middle clip's audio)
+- Download a 1080x1920 MP4 video (with the middle clip's audio). Browsers that cannot record MP4 save WebM instead
 
 ## Use it
 Open `index.html` in a browser, or publish it with GitHub Pages (see below).
